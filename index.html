@@ -3,106 +3,66 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>UP Exam Atlas – Interactive Uttar Pradesh Map</title>
+  <title>UP Exam Atlas – Interactive Uttar Pradesh Map & Quiz</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
   <style>
     :root {
-      --bg: #0f172a;
-      --surface: #1e293b;
-      --surface-2: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --ok: #22c55e;
-      --bad: #ef4444;
+      --bg: #0f172a; --surface: #1e293b; --surface-2: #334155;
+      --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8;
+      --ok: #22c55e; --bad: #ef4444;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: system-ui, -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      height: 100dvh;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
+      background: var(--bg); color: var(--text);
+      height: 100dvh; display: flex; flex-direction: column; overflow: hidden;
     }
     header {
-      background: var(--surface);
-      padding: 10px 14px;
+      background: var(--surface); padding: 10px 12px;
       border-bottom: 1px solid var(--surface-2);
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      justify-content: space-between;
-      z-index: 1000;
+      display: flex; flex-wrap: wrap; gap: 6px;
+      align-items: center; justify-content: space-between; z-index: 1000;
     }
-    .brand { font-weight: 700; font-size: 1rem; color: var(--accent); }
-    .controls { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .brand { font-weight: 700; font-size: 0.95rem; color: var(--accent); }
+    .controls { display: flex; gap: 5px; flex-wrap: wrap; }
     button {
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid #475569;
-      padding: 6px 10px;
-      border-radius: 8px;
-      font-size: 0.82rem;
-      cursor: pointer;
-      font-weight: 600;
+      background: var(--surface-2); color: var(--text);
+      border: 1px solid #475569; padding: 6px 9px; border-radius: 8px;
+      font-size: 0.8rem; cursor: pointer; font-weight: 600;
     }
     button.active { background: var(--accent); color: #0f172a; border-color: var(--accent); }
     #map { flex: 1; background: #0b1120; width: 100%; }
 
-    /* Quiz Banner */
-    #quizBar {
-      display: none;
-      background: #172554;
-      border-bottom: 1px solid var(--accent);
-      padding: 8px 14px;
-      font-size: 0.9rem;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      z-index: 999;
+    /* Bottom Drawer */
+    #drawer {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: var(--surface); border-top: 2px solid var(--accent);
+      border-radius: 16px 16px 0 0; padding: 14px 16px 20px;
+      transform: translateY(110%); transition: transform 0.25s ease;
+      z-index: 1001; max-height: 55dvh; overflow-y: auto;
+      box-shadow: 0 -8px 24px rgba(0,0,0,0.5);
     }
-    #quizBar.show { display: flex; }
-    .score { color: var(--ok); font-weight: 700; white-space: nowrap; }
-
-    /* Bottom Drawer Card (Android friendly) */
-    #infoCard {
-      position: fixed;
-      bottom: 0; left: 0; right: 0;
-      background: var(--surface);
-      border-top: 2px solid var(--accent);
-      border-radius: 16px 16px 0 0;
-      padding: 14px 16px 20px;
-      transform: translateY(110%);
-      transition: transform 0.25s ease;
-      z-index: 1001;
-      max-height: 45dvh;
-      overflow-y: auto;
-      box-shadow: 0 -8px 24px rgba(0,0,0,0.45);
+    #drawer.open { transform: translateY(0); }
+    .d-head { display: flex; justify-content: space-between; align-items: start; margin-bottom: 10px; }
+    .d-title { font-size: 1.1rem; font-weight: 700; color: var(--accent); }
+    .d-sub { font-size: 0.78rem; color: var(--muted); }
+    .fact-item {
+      background: #0f172a; border: 1px solid var(--surface-2);
+      border-radius: 8px; padding: 9px 11px; margin-bottom: 8px;
+      font-size: 0.86rem; line-height: 1.45;
     }
-    #infoCard.open { transform: translateY(0); }
-    .card-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: start;
-      margin-bottom: 8px;
+    .exam-tag { display: block; font-size: 0.72rem; color: var(--accent); margin-bottom: 4px; }
+    .opt-btn {
+      display: block; width: 100%; text-align: left;
+      margin: 6px 0; padding: 9px 11px; font-size: 0.86rem;
+      background: #0f172a; border: 1px solid #475569; border-radius: 8px;
     }
-    .card-title { font-size: 1.15rem; font-weight: 700; color: var(--accent); }
-    .card-sub { font-size: 0.8rem; color: var(--muted); }
-    .badge {
-      display: inline-block;
-      background: #0f172a;
-      border: 1px solid var(--surface-2);
-      color: #e2e8f0;
-      font-size: 0.78rem;
-      padding: 3px 8px;
-      border-radius: 6px;
-      margin: 4px 6px 4px 0;
+    .opt-btn.correct { background: rgba(34,197,94,0.2); border-color: var(--ok); color: #bbf7d0; }
+    .opt-btn.wrong { background: rgba(239,68,68,0.2); border-color: var(--bad); color: #fecaca; }
+    .exp-box {
+      margin-top: 8px; padding: 9px 11px; border-radius: 8px;
+      background: #172554; border: 1px solid var(--accent); font-size: 0.84rem;
     }
-    ul.facts { margin-top: 8px; padding-left: 18px; font-size: 0.88rem; line-height: 1.45; }
-    .close-btn { padding: 2px 8px; font-size: 0.9rem; }
   </style>
 </head>
 <body>
@@ -110,200 +70,172 @@
     <div class="brand" id="appTitle">UP Exam Atlas</div>
     <div class="controls">
       <button id="btnExplore" class="active">Explore</button>
-      <button id="btnQuiz">Quiz Mode</button>
+      <button id="btnQuiz">MCQ Quiz</button>
       <button id="btnLang">EN / हिं</button>
     </div>
   </header>
 
-  <div id="quizBar">
-    <span id="quizPrompt">Tap on: ...</span>
-    <span class="score" id="quizScore">0 / 0</span>
-  </div>
-
   <div id="map"></div>
 
-  <div id="infoCard">
-    <div class="card-head">
+  <div id="drawer">
+    <div class="d-head">
       <div>
-        <div class="card-title" id="cTitle">District</div>
-        <div class="card-sub" id="cDiv">Division</div>
+        <div class="d-title" id="dTitle">District</div>
+        <div class="d-sub" id="dSub">Tap any district on the map</div>
       </div>
-      <button class="close-btn" id="cClose">✕</button>
+      <button onclick="document.getElementById('drawer').classList.remove('open')">✕</button>
     </div>
-    <div id="cBadges"></div>
-    <ul class="facts" id="cFacts"></ul>
+    <div id="dBody"></div>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script>
-    // 1. Sample bilingual study data (add all 75 districts here or load from up_districts_data.json)
-    const STUDY_DATA = {
-      "lucknow": {
-        name_en: "Lucknow", name_hi: "लखनऊ",
-        division_en: "Lucknow Division", division_hi: "लखनऊ मंडल",
-        odop_en: "Chikankari & Zari-Zardozi", odop_hi: "चिकनकारी एवं ज़री-ज़रदोज़ी",
-        rivers: "Gomti",
-        facts_en: ["State capital of Uttar Pradesh", "Known for Bara Imambara & Rumi Darwaza"],
-        facts_hi: ["उत्तर प्रदेश की राजधानी", "बड़ा इमामबाड़ा एवं रूमी दरवाज़ा के लिए प्रसिद्ध"]
-      },
-      "gorakhpur": {
-        name_en: "Gorakhpur", name_hi: "गोरखपुर",
-        division_en: "Gorakhpur Division", division_hi: "गोरखपुर मंडल",
-        odop_en: "Terracotta", odop_hi: "टेराकोटा",
-        rivers: "Rapti, Rohini",
-        facts_en: ["Headquarters of North Eastern Railway", "Home to Gita Press & Gorakhnath Temple"],
-        facts_hi: ["पूर्वोत्तर रेलवे का मुख्यालय", "गीता प्रेस एवं गोरखनाथ मंदिर का स्थान"]
-      },
-      "varanasi": {
-        name_en: "Varanasi", name_hi: "वाराणसी",
-        division_en: "Varanasi Division", division_hi: "वाराणसी मंडल",
-        odop_en: "Banarasi Silk Saree", odop_hi: "बनारसी रेशमी साड़ी",
-        rivers: "Ganga, Varuna, Assi",
-        facts_en: ["Major cultural & spiritual centre on the Ganga", "Home to Banaras Hindu University (BHU)"],
-        facts_hi: ["गंगा तट पर स्थित प्रमुख सांस्कृतिक एवं आध्यात्मिक केंद्र", "काशी हिंदू विश्वविद्यालय (BHU) स्थित"]
-      }
-    };
-
-    // 2. Map setup (centered on Uttar Pradesh)
-    const map = L.map("map", {
-      center: [26.85, 80.95],
-      zoom: 6,
-      minZoom: 5,
-      maxZoom: 11,
-      zoomControl: false
-    });
-    L.control.zoom({ position: "topright" }).addTo(map);
-
-    // Subtle dark base tiles (optional—can be removed if you want pure GeoJSON)
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png", {
-      attribution: "&copy; OpenStreetMap &copy; CARTO"
-    }).addTo(map);
-
-    // App state
     let lang = "en";
     let mode = "explore";
     let geoLayer = null;
     let selectedLayer = null;
-    let targetKey = null;
-    let score = 0, attempts = 0;
+    let allQuestions = { en: [], hi: [] };
+    let districtNames = [];
 
-    // Normalize district name from GeoJSON to match STUDY_DATA keys
-    const norm = (s) => (s || "").toString().trim().toLowerCase().replace(/[^a-z]/g, "");
+    // 1. Setup Map
+    const map = L.map("map", { center: [26.85, 80.95], zoom: 6, minZoom: 5, maxZoom: 11, zoomControl: false });
+    L.control.zoom({ position: "topright" }).addTo(map);
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png", {
+      attribution: "&copy; OpenStreetMap &copy; CARTO"
+    }).addTo(map);
 
     function getDistrictName(props) {
       return props.DISTRICT || props.dtname || props.district || props.NAME_2 || props.name || "Unknown";
     }
 
-    function baseStyle() {
-      return {
-        fillColor: "#1e3a5f",
-        weight: 1.2,
-        opacity: 1,
-        color: "#64748b",
-        fillOpacity: 0.72
-      };
-    }
-
-    function showCard(key, fallbackName) {
-      const d = STUDY_DATA[key];
-      const titleEl = document.getElementById("cTitle");
-      const divEl = document.getElementById("cDiv");
-      const badgesEl = document.getElementById("cBadges");
-      const factsEl = document.getElementById("cFacts");
-
-      if (d) {
-        titleEl.textContent = lang === "en" ? d.name_en : d.name_hi;
-        divEl.textContent = lang === "en" ? d.division_en : d.division_hi;
-        badgesEl.innerHTML =
-          `<span class="badge"><b>ODOP:</b> ${lang === "en" ? d.odop_en : d.odop_hi}</span>` +
-          `<span class="badge"><b>${lang === "en" ? "Rivers" : "नदियाँ"}:</b> ${d.rivers}</span>`;
-        const facts = lang === "en" ? d.facts_en : d.facts_hi;
-        factsEl.innerHTML = facts.map(f => `<li>${f}</li>`).join("");
-      } else {
-        titleEl.textContent = fallbackName;
-        divEl.textContent = lang === "en" ? "Add data in STUDY_DATA / JSON" : "STUDY_DATA / JSON में डेटा जोड़ें";
-        badgesEl.innerHTML = "";
-        factsEl.innerHTML = "";
-      }
-      document.getElementById("infoCard").classList.add("open");
-    }
-
-    function nextQuiz() {
-      const keys = Object.keys(STUDY_DATA);
-      targetKey = keys[Math.floor(Math.random() * keys.length)];
-      const d = STUDY_DATA[targetKey];
-      const targetName = lang === "en" ? d.name_en : d.name_hi;
-      document.getElementById("quizPrompt").textContent =
-        lang === "en" ? `Tap on: ${targetName}` : `यहाँ टैप करें: ${targetName}`;
-      document.getElementById("quizScore").textContent = `${score} / ${attempts}`;
-    }
-
-    function onDistrictClick(e, feature) {
-      const layer = e.target;
-      const rawName = getDistrictName(feature.properties);
-      const key = norm(rawName);
-
-      if (mode === "explore") {
-        if (selectedLayer) geoLayer.resetStyle(selectedLayer);
-        selectedLayer = layer;
-        layer.setStyle({ fillColor: "#38bdf8", color: "#f8fafc", weight: 2, fillOpacity: 0.85 });
-        showCard(key, rawName);
-      } else {
-        attempts++;
-        if (key === targetKey) {
-          score++;
-          layer.setStyle({ fillColor: "#22c55e", color: "#f8fafc", weight: 2 });
-          setTimeout(() => {
-            geoLayer.resetStyle(layer);
-            nextQuiz();
-          }, 700);
-        } else {
-          layer.setStyle({ fillColor: "#ef4444", color: "#f8fafc", weight: 2 });
-          setTimeout(() => geoLayer.resetStyle(layer), 700);
+    // Flatten nested topic -> Q1, Q2... JSON into a simple array
+    function flattenBank(json) {
+      const list = [];
+      for (const [topic, qObj] of Object.entries(json || {})) {
+        for (const [qId, q] of Object.entries(qObj || {})) {
+          if (q && q.Question) list.push({ topic, ...q });
         }
-        document.getElementById("quizScore").textContent = `${score} / ${attempts}`;
       }
+      return list;
     }
 
-    // 3. Load your UP districts GeoJSON placed in the same folder
+    // 2. Load both JSON quiz banks in parallel
+    Promise.all([
+      fetch("up_gk_en.json").then(r => r.json()).catch(() => ({})),
+      fetch("up_gk_hi.json").then(r => r.json()).catch(() => ({}))
+    ]).then(([enData, hiData]) => {
+      allQuestions.en = flattenBank(enData);
+      allQuestions.hi = flattenBank(hiData);
+    });
+
+    // 3. Load UP GeoJSON boundaries
     fetch("up_districts.geojson")
       .then(r => r.json())
       .then(geojson => {
+        districtNames = geojson.features.map(f => getDistrictName(f.properties));
         geoLayer = L.geoJSON(geojson, {
-          style: baseStyle,
+          style: () => ({ fillColor: "#1e3a5f", weight: 1.2, opacity: 1, color: "#64748b", fillOpacity: 0.72 }),
           onEachFeature: (feature, layer) => {
-            layer.on("click", (e) => onDistrictClick(e, feature));
+            layer.on("click", () => {
+              const name = getDistrictName(feature.properties);
+              if (selectedLayer) geoLayer.resetStyle(selectedLayer);
+              selectedLayer = layer;
+              layer.setStyle({ fillColor: "#38bdf8", color: "#f8fafc", weight: 2, fillOpacity: 0.88 });
+              showDistrictFacts(name);
+            });
           }
         }).addTo(map);
         map.fitBounds(geoLayer.getBounds(), { padding: [12, 12] });
       })
-      .catch(() => {
-        alert("Place up_districts.geojson in the same folder as index.html to load the map boundaries.");
-      });
+      .catch(() => alert("Make sure up_districts.geojson is in the same folder as index.html."));
 
-    // UI Controls
-    document.getElementById("cClose").onclick = () => {
-      document.getElementById("infoCard").classList.remove("open");
-    };
+    // 4. Show all explanations & MCQs mentioning the clicked district
+    function showDistrictFacts(district) {
+      const bank = allQuestions[lang].length ? allQuestions[lang] : allQuestions.en;
+      const needle = district.toLowerCase();
+      const matches = bank.filter(q =>
+        (q.Question + " " + (q.Explanation || "") + " " + (q.OptionA || "") + " " + (q.OptionB || "") + " " + (q.OptionC || "") + " " + (q.OptionD || ""))
+          .toLowerCase().includes(needle)
+      );
+
+      document.getElementById("dTitle").textContent = district;
+      document.getElementById("dSub").textContent =
+        matches.length
+          ? (lang === "en" ? `${matches.length} exam facts & questions found` : `${matches.length} परीक्षा तथ्य एवं प्रश्न मिले`)
+          : (lang === "en" ? "No direct mention found in JSON yet" : "JSON में अभी कोई सीधा उल्लेख नहीं मिला");
+
+      const body = document.getElementById("dBody");
+      if (!matches.length) {
+        body.innerHTML = `<div class="fact-item">${lang === "en" ? "Try tapping another district or click MCQ Quiz above." : "कोई अन्य जिला चुनें या ऊपर MCQ Quiz दबाएँ।"}</div>`;
+      } else {
+        body.innerHTML = matches.slice(0, 15).map(m => `
+          <div class="fact-item">
+            <span class="exam-tag">${m.topic}${m.Exam ? " • " + m.Exam : ""}</span>
+            <div><b>${m.Explanation || m.Question}</b></div>
+          </div>
+        `).join("");
+      }
+      document.getElementById("drawer").classList.add("open");
+    }
+
+    // 5. Random MCQ Quiz Drawer
+    function loadNextMCQ() {
+      const bank = allQuestions[lang].length ? allQuestions[lang] : allQuestions.en;
+      if (!bank.length) return;
+      const q = bank[Math.floor(Math.random() * bank.length)];
+
+      document.getElementById("dTitle").textContent = q.topic;
+      document.getElementById("dSub").textContent = q.Exam || "";
+
+      const opts = ["A", "B", "C", "D"]
+        .filter(k => q["Option" + k] && q["Option" + k] !== "#VALUE!")
+        .map(k => `<button class="opt-btn" data-opt="${k}"><b>${k}.</b> ${q["Option" + k]}</button>`)
+        .join("");
+
+      const body = document.getElementById("dBody");
+      body.innerHTML = `
+        <div class="fact-item"><b>${q.Question}</b></div>
+        <div id="optList">${opts}</div>
+        <div id="expSlot"></div>
+        <button id="nextBtn" style="margin-top:10px;width:100%;background:#38bdf8;color:#0f172a;">
+          ${lang === "en" ? "Next Question →" : "अगला प्रश्न →"}
+        </button>
+      `;
+
+      body.querySelectorAll(".opt-btn").forEach(btn => {
+        btn.onclick = () => {
+          const picked = btn.dataset.opt;
+          const correct = (q.Answer || "").trim().toUpperCase().charAt(0);
+          body.querySelectorAll(".opt-btn").forEach(b => {
+            b.disabled = true;
+            if (b.dataset.opt === correct) b.classList.add("correct");
+            else if (b.dataset.opt === picked) b.classList.add("wrong");
+          });
+          document.getElementById("expSlot").innerHTML =
+            `<div class="exp-box"><b>${lang === "en" ? "Explanation:" : "व्याख्या:"}</b> ${q.Explanation || ""}</div>`;
+        };
+      });
+      document.getElementById("nextBtn").onclick = loadNextMCQ;
+      document.getElementById("drawer").classList.add("open");
+    }
+
+    // 6. Header Buttons
     document.getElementById("btnExplore").onclick = () => {
       mode = "explore";
       document.getElementById("btnExplore").classList.add("active");
       document.getElementById("btnQuiz").classList.remove("active");
-      document.getElementById("quizBar").classList.remove("show");
+      document.getElementById("drawer").classList.remove("open");
     };
     document.getElementById("btnQuiz").onclick = () => {
       mode = "quiz";
-      score = 0; attempts = 0;
-      document.getElementById("infoCard").classList.remove("open");
       document.getElementById("btnQuiz").classList.add("active");
       document.getElementById("btnExplore").classList.remove("active");
-      document.getElementById("quizBar").classList.add("show");
-      nextQuiz();
+      loadNextMCQ();
     };
     document.getElementById("btnLang").onclick = () => {
       lang = lang === "en" ? "hi" : "en";
       document.getElementById("appTitle").textContent = lang === "en" ? "UP Exam Atlas" : "यूपी परीक्षा एटलस";
-      if (mode === "quiz" && targetKey) nextQuiz();
+      if (mode === "quiz") loadNextMCQ();
     };
   </script>
 </body>
