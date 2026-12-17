@@ -1,140 +1,306 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>UP Exam Atlas – Interactive Uttar Pradesh Map & Quiz</title>
+  <title>UP Exam Atlas Pro – Interactive Uttar Pradesh Map & Quiz</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
   <style>
-    :root {
-      --bg: #070d19;
-      --bg-grad: radial-gradient(circle at 50% 45%, #112240 0%, #070d19 75%);
-      --surface: #0f172a;
-      --surface-2: #1e293b;
-      --border: #334155;
+    :root, [data-theme="dark"] {
+      --bg: #000000;
+      --map-bg: #050505;
+      --panel: rgba(15, 23, 42, 0.94);
+      --card: rgba(25, 35, 55, 0.96);
+      --border: rgba(56, 189, 248, 0.28);
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --accent-glow: rgba(56, 189, 248, 0.25);
+      --accent-2: #f59e0b;
       --ok: #22c55e;
       --bad: #ef4444;
+      --label-color: #e2e8f0;
+      --label-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 6px rgba(0, 0, 0, 0.9);
+      --dist-stroke: #38bdf8;
     }
+    [data-theme="light"] {
+      --bg: #ffffff;
+      --map-bg: #ffffff;
+      --panel: rgba(255, 255, 255, 0.95);
+      --card: #f1f5f9;
+      --border: rgba(15, 23, 42, 0.16);
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #0284c7;
+      --accent-2: #d97706;
+      --ok: #16a34a;
+      --bad: #dc2626;
+      --label-color: #0f172a;
+      --label-shadow: 0 1px 2px rgba(255, 255, 255, 0.95), 0 0 4px rgba(255, 255, 255, 0.95);
+      --dist-stroke: #0369a1;
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       height: 100dvh;
+      overflow: hidden;
       display: flex;
       flex-direction: column;
-      overflow: hidden;
+      transition: background 0.25s ease, color 0.25s ease;
     }
 
-    /* Top Bar */
-    header {
-      background: rgba(15, 23, 42, 0.95);
-      backdrop-filter: blur(8px);
-      padding: 10px 16px;
-      border-bottom: 1px solid var(--border);
+    #map {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      background: var(--map-bg);
+      transition: background 0.25s ease;
+    }
+
+    .dist-label {
+      pointer-events: none;
+      text-align: center;
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--label-color);
+      text-shadow: var(--label-shadow);
+      white-space: nowrap;
+      line-height: 1;
+      transform: translate(-50%, -50%);
+    }
+    .zoom-low .dist-label { font-size: 7.5px; }
+    .zoom-high .dist-label { font-size: 12px; }
+
+    /* Custom POI Marker Icon */
+    .poi-marker {
       display: flex;
-      gap: 10px;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--panel);
+      border: 2px solid var(--accent);
+      font-size: 13px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+      transition: transform 0.15s ease;
+    }
+    .poi-marker:hover { transform: scale(1.2); }
+    .poi-airport { border-color: #38bdf8; }
+    .poi-park { border-color: #22c55e; }
+    .poi-monument { border-color: #f59e0b; }
+
+    .leaflet-popup-content-wrapper {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .leaflet-popup-tip { background: var(--panel); }
+
+    .hud-top {
+      position: fixed;
+      top: 12px; left: 12px; right: 12px;
+      z-index: 1000;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
       align-items: center;
       justify-content: space-between;
-      z-index: 1000;
+      pointer-events: none;
     }
-    .brand {
-      font-weight: 800;
-      font-size: 1.05rem;
-      letter-spacing: 0.3px;
-      color: var(--accent);
+    .hud-top > * { pointer-events: auto; }
+
+    .brand-pill {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 999px;
       display: flex;
       align-items: center;
       gap: 8px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.18);
     }
-    .controls { display: flex; gap: 6px; flex-wrap: wrap; }
-    button {
-      background: var(--surface-2);
-      color: var(--text);
+    .brand-title { font-weight: 800; font-size: 0.95rem; letter-spacing: 0.2px; color: var(--text); }
+    .brand-badge {
+      background: rgba(56, 189, 248, 0.18);
+      color: var(--accent);
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+
+    .search-box { position: relative; flex: 1; min-width: 180px; max-width: 300px; }
+    .search-box input {
+      width: 100%;
+      background: var(--panel);
+      backdrop-filter: blur(10px);
       border: 1px solid var(--border);
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 0.82rem;
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      outline: none;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.16);
+    }
+    .search-box input:focus { border-color: var(--accent); }
+    .search-box input::placeholder { color: var(--muted); }
+
+    .search-results {
+      position: absolute;
+      top: 42px; left: 0; right: 0;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      max-height: 220px;
+      overflow-y: auto;
+      display: none;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.28);
+    }
+    .search-results.show { display: block; }
+    .search-item { padding: 8px 12px; font-size: 0.84rem; cursor: pointer; border-bottom: 1px solid var(--border); }
+    .search-item:hover { background: rgba(56, 189, 248, 0.15); }
+
+    .mode-pills {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px;
+      display: flex;
+      gap: 4px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+    }
+    button.pill {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
       cursor: pointer;
-      font-weight: 600;
       transition: all 0.15s ease;
     }
-    button:hover { border-color: var(--accent); }
-    button.active {
+    button.pill:hover { color: var(--text); }
+    button.pill.active {
       background: var(--accent);
-      color: #070d19;
-      border-color: var(--accent);
-      box-shadow: 0 0 12px var(--accent-glow);
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
     }
 
-    /* Main Split Workspace */
-    .workspace {
-      flex: 1;
+    /* Bottom Floating Layer Bar */
+    .hud-layers {
+      position: fixed;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 950;
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px;
       display: flex;
-      position: relative;
-      overflow: hidden;
+      gap: 5px;
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+      scrollbar-width: none;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.28);
     }
-    #map {
-      flex: 1;
-      background: var(--bg-grad);
-      width: 100%;
-      height: 100%;
+    .hud-layers::-webkit-scrollbar { display: none; }
+    .layer-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
     }
-
-    /* Subtle dark styling for Leaflet zoom buttons */
-    .leaflet-control-zoom a {
-      background: var(--surface-2) !important;
-      color: var(--text) !important;
-      border-color: var(--border) !important;
-    }
-    .leaflet-control-zoom a:hover {
-      background: var(--accent) !important;
-      color: #070d19 !important;
-    }
-    .district-tooltip {
-      background: rgba(15, 23, 42, 0.92);
-      color: #f8fafc;
-      border: 1px solid var(--accent);
-      border-radius: 6px;
-      padding: 3px 8px;
-      font-size: 0.78rem;
-      font-weight: 600;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    .layer-btn:hover { color: var(--text); }
+    .layer-btn.on {
+      background: var(--card);
+      color: var(--text);
+      border-color: var(--accent);
     }
 
-    /* Side Panel on Desktop/Tablet, Bottom Sheet on Mobile */
+    .hud-stats {
+      position: fixed;
+      bottom: 16px; left: 14px;
+      z-index: 900;
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 0.74rem;
+      color: var(--muted);
+      display: flex;
+      gap: 12px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.18);
+    }
+    .hud-stats b { color: var(--text); font-size: 0.8rem; }
+    @media (max-width: 960px) { .hud-stats { display: none; } }
+
+    #pinBanner {
+      position: fixed;
+      top: 66px; left: 50%;
+      transform: translateX(-50%);
+      z-index: 1000;
+      display: none;
+      background: var(--panel);
+      border: 1px solid var(--accent-2);
+      border-radius: 999px;
+      padding: 8px 18px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--accent-2);
+      box-shadow: 0 10px 26px rgba(0,0,0,0.28);
+      gap: 12px;
+      align-items: center;
+      white-space: nowrap;
+    }
+    #pinBanner.show { display: flex; }
+    .pin-score { color: var(--ok); }
+
     #drawer {
-      background: var(--surface);
-      border-left: 1px solid var(--border);
+      position: fixed;
+      z-index: 1001;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
       display: flex;
       flex-direction: column;
-      z-index: 1001;
-      transition: transform 0.25s ease, width 0.25s ease;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.3);
+      transition: transform 0.25s ease, opacity 0.25s ease;
     }
     @media (min-width: 769px) {
       #drawer {
+        top: 68px; right: 14px; bottom: 72px;
         width: 390px;
-        max-width: 42vw;
-        height: 100%;
+        border-radius: 16px;
+        transform: translateX(420px);
+        opacity: 0;
+        pointer-events: none;
       }
-      #drawer:not(.open) {
-        display: none;
-      }
+      #drawer.open { transform: translateX(0); opacity: 1; pointer-events: auto; }
     }
     @media (max-width: 768px) {
       #drawer {
-        position: fixed;
         bottom: 0; left: 0; right: 0;
-        border-left: none;
-        border-top: 2px solid var(--accent);
+        max-height: 58dvh;
         border-radius: 18px 18px 0 0;
-        max-height: 55dvh;
+        border-bottom: none;
         transform: translateY(110%);
-        box-shadow: 0 -10px 30px rgba(0,0,0,0.6);
       }
       #drawer.open { transform: translateY(0); }
     }
@@ -146,116 +312,292 @@
       justify-content: space-between;
       align-items: flex-start;
       gap: 10px;
-      background: rgba(30, 41, 59, 0.5);
     }
     .d-title { font-size: 1.15rem; font-weight: 800; color: var(--accent); }
-    .d-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
-    .d-body {
-      padding: 14px 16px 20px;
-      overflow-y: auto;
-      flex: 1;
-    }
-
-    .fact-item {
-      background: var(--surface-2);
+    .d-sub { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+    .d-close {
+      background: var(--card);
+      color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 11px 13px;
+      width: 28px; height: 28px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    .d-body { padding: 14px 16px 20px; overflow-y: auto; flex: 1; }
+
+    .chip-row {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      margin-bottom: 8px;
+      scrollbar-width: none;
+    }
+    .chip-row::-webkit-scrollbar { display: none; }
+    .chip {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.72rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip.active { background: rgba(56, 189, 248, 0.2); border-color: var(--accent); color: var(--text); font-weight: 700; }
+
+    .fact-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 13px;
       margin-bottom: 10px;
-      font-size: 0.87rem;
+      font-size: 0.85rem;
       line-height: 1.5;
     }
     .exam-tag {
       display: inline-block;
-      font-size: 0.7rem;
+      font-size: 0.68rem;
       font-weight: 700;
       color: var(--accent);
-      background: rgba(56, 189, 248, 0.12);
+      background: rgba(56, 189, 248, 0.14);
       padding: 2px 7px;
-      border-radius: 4px;
+      border-radius: 5px;
       margin-bottom: 6px;
     }
     .opt-btn {
-      display: block;
-      width: 100%;
-      text-align: left;
-      margin: 7px 0;
-      padding: 10px 12px;
-      font-size: 0.86rem;
-      background: #0b1120;
-      border: 1px solid var(--border);
-      border-radius: 9px;
-      line-height: 1.35;
+      display: block; width: 100%; text-align: left;
+      margin: 7px 0; padding: 10px 12px; font-size: 0.85rem;
+      background: var(--card); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      cursor: pointer; line-height: 1.38;
     }
-    .opt-btn:hover:not(:disabled) {
-      border-color: var(--accent);
-      background: rgba(56, 189, 248, 0.08);
-    }
-    .opt-btn.correct { background: rgba(34,197,94,0.18); border-color: var(--ok); color: #bbf7d0; }
-    .opt-btn.wrong { background: rgba(239,68,68,0.18); border-color: var(--bad); color: #fecaca; }
+    .opt-btn:hover:not(:disabled) { border-color: var(--accent); }
+    .opt-btn.correct { background: rgba(34,197,94,0.18); border-color: var(--ok); color: var(--ok); }
+    .opt-btn.wrong { background: rgba(239,68,68,0.18); border-color: var(--bad); color: var(--bad); }
     .exp-box {
-      margin-top: 10px;
-      padding: 11px 13px;
-      border-radius: 9px;
-      background: rgba(56, 189, 248, 0.1);
-      border-left: 3px solid var(--accent);
-      font-size: 0.85rem;
-      line-height: 1.48;
+      margin-top: 10px; padding: 11px 13px; border-radius: 10px;
+      background: rgba(56,189,248,0.12); border-left: 3px solid var(--accent);
+      font-size: 0.84rem; line-height: 1.48;
     }
     .next-btn {
-      margin-top: 12px;
-      width: 100%;
-      padding: 10px;
-      background: var(--accent);
-      color: #070d19;
-      border: none;
-      font-size: 0.9rem;
+      margin-top: 12px; width: 100%; padding: 10px;
+      background: var(--accent); color: #ffffff; font-weight: 800;
+      border: none; border-radius: 10px; cursor: pointer; font-size: 0.88rem;
+    }
+
+    .district-tooltip {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--accent);
+      border-radius: 6px;
+      padding: 3px 8px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.28);
+    }
+    .leaflet-control-zoom a {
+      background: var(--panel) !important;
+      color: var(--text) !important;
+      border-color: var(--border) !important;
+    }
+    .leaflet-control-zoom a:hover {
+      background: var(--accent) !important;
+      color: #ffffff !important;
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand" id="appTitle">🗺️ UP Exam Atlas</div>
-    <div class="controls">
-      <button id="btnExplore" class="active">Explore</button>
-      <button id="btnQuiz">MCQ Quiz</button>
-      <button id="btnLang">EN / हिं</button>
+
+  <div id="map"></div>
+
+  <div class="hud-top">
+    <div class="brand-pill">
+      <span class="brand-title" id="appTitle">UP Exam Atlas</span>
+      <span class="brand-badge">PRO</span>
     </div>
-  </header>
 
-  <div class="workspace">
-    <div id="map"></div>
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="Search district (e.g. Gorakhpur)..." autocomplete="off" />
+      <div class="search-results" id="searchResults"></div>
+    </div>
 
-    <aside id="drawer">
-      <div class="d-head">
-        <div>
-          <div class="d-title" id="dTitle">Select a District</div>
-          <div class="d-sub" id="dSub">Tap any district on the UP map</div>
-        </div>
-        <button id="btnClose">✕</button>
-      </div>
-      <div class="d-body" id="dBody"></div>
-    </aside>
+    <div class="mode-pills">
+      <button class="pill active" id="btnExplore">Explore</button>
+      <button class="pill" id="btnLocate">Locate Quiz</button>
+      <button class="pill" id="btnMCQ">MCQ Quiz</button>
+      <button class="pill" id="btnLang">EN / हिं</button>
+      <button class="pill" id="btnTheme" title="Toggle White / Black theme">☀️</button>
+    </div>
   </div>
+
+  <!-- Toggleable Atlas Layers -->
+  <div class="hud-layers">
+    <button class="layer-btn on" id="lyrAirports">✈️ Airports</button>
+    <button class="layer-btn on" id="lyrRivers">🌊 Rivers</button>
+    <button class="layer-btn on" id="lyrParks">🐯 Parks & Reserves</button>
+    <button class="layer-btn on" id="lyrMonuments">🏛️ Monuments</button>
+    <button class="layer-btn on" id="lyrLabels">🏷️ Names</button>
+  </div>
+
+  <div id="pinBanner">
+    <span id="pinPrompt">Locate: ...</span>
+    <span class="pin-score" id="pinScore">0 / 0</span>
+  </div>
+
+  <div class="hud-stats">
+    <div><b id="statDistricts">75</b> Districts</div>
+    <div><b id="statQuestions">0</b> Exam Qs</div>
+  </div>
+
+  <aside id="drawer">
+    <div class="d-head">
+      <div>
+        <div class="d-title" id="dTitle">District</div>
+        <div class="d-sub" id="dSub">Select a district on the map</div>
+      </div>
+      <button class="d-close" id="btnClose">✕</button>
+    </div>
+    <div class="d-body" id="dBody"></div>
+  </aside>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script>
+    const BASE_URL = "https://singhanup0.github.io/Uttar-Pradesh-/";
+
     let lang = "en";
+    let theme = "dark";
     let mode = "explore";
     let geoLayer = null;
+    let labelsLayer = L.layerGroup();
+    let airportsLayer = L.layerGroup();
+    let riversLayer = L.layerGroup();
+    let parksLayer = L.layerGroup();
+    let monumentsLayer = L.layerGroup();
     let selectedLayer = null;
     let allQuestions = { en: [], hi: [] };
+    let districts = [];
+    let pinTarget = null, pinScore = 0, pinTotal = 0;
 
-    // Clean tile-free vector map (no API key watermarks!)
+    // --- 1. Curated UP Geography & Exam Data Layers ---
+    const AIRPORTS = [
+      { name: "Chaudhary Charan Singh Intl. Airport", hi: "चौधरी चरण सिंह अंतर्राष्ट्रीय हवाई अड्डा", city: "Lucknow", coords: [26.7606, 80.8893], note: "International Airport" },
+      { name: "Lal Bahadur Shastri Intl. Airport", hi: "लाल बहादुर शास्त्री अंतर्राष्ट्रीय हवाई अड्डा", city: "Varanasi", coords: [25.4524, 82.8593], note: "First airport with Sanskrit announcements" },
+      { name: "Maharshi Valmiki Intl. Airport", hi: "महर्षि वाल्मीकि अंतर्राष्ट्रीय हवाई अड्डा", city: "Ayodhya", coords: [26.7469, 82.1506], note: "International Airport" },
+      { name: "Kushinagar Intl. Airport", hi: "कुशीनगर अंतर्राष्ट्रीय हवाई अड्डा", city: "Kushinagar", coords: [26.7429, 83.9144], note: "Buddhist circuit hub" },
+      { name: "Noida Intl. Airport (Jewar)", hi: "नोएडा अंतर्राष्ट्रीय हवाई अड्डा (जेवर)", city: "Gautam Buddha Nagar", coords: [28.1748, 77.6114], note: "Greenfield Intl. Airport" },
+      { name: "Gorakhpur Airport", hi: "गोरखपुर हवाई अड्डा", city: "Gorakhpur", coords: [26.7397, 83.4497], note: "Domestic (Civil Enclave)" },
+      { name: "Prayagraj (Bamrauli) Airport", hi: "प्रयागराज (बमरौली) हवाई अड्डा", city: "Prayagraj", coords: [25.4401, 81.7339], note: "Domestic Airport" },
+      { name: "Agra (Kheria) Airport", hi: "आगरा (खेरिया) हवाई अड्डा", city: "Agra", coords: [27.1558, 77.9609], note: "Domestic (Civil Enclave)" },
+      { name: "Kanpur (Chakeri) Airport", hi: "कानपुर (चकेरी) हवाई अड्डा", city: "Kanpur", coords: [26.4041, 80.4101], note: "Domestic Airport" },
+      { name: "Hindon Airport", hi: "हिंडन हवाई अड्डा", city: "Ghaziabad", coords: [28.7091, 77.3596], note: "Domestic (Civil Enclave)" }
+    ];
+
+    const PARKS = [
+      { name: "Dudhwa National Park & Tiger Reserve", hi: "दुधवा राष्ट्रीय उद्यान एवं बाघ अभ्यारण्य", city: "Lakhimpur Kheri", coords: [28.5048, 80.6685], note: "Only National Park in UP; known for Barasingha & Rhino" },
+      { name: "Pilibhit Tiger Reserve", hi: "पीलीभीत बाघ अभ्यारण्य", city: "Pilibhit", coords: [28.7250, 80.1300], note: "Southern boundary formed by Sharda & Khakra rivers" },
+      { name: "Amangarh Tiger Reserve", hi: "अमानगढ़ बाघ अभ्यारण्य", city: "Bijnor", coords: [29.4000, 78.6800], note: "Buffer of Jim Corbett National Park" },
+      { name: "Ranipur Tiger Reserve", hi: "रानीपुर बाघ अभ्यारण्य", city: "Chitrakoot", coords: [25.0000, 81.0800], note: "4th Tiger Reserve of UP" },
+      { name: "Katarniaghat Wildlife Sanctuary", hi: "कतर्नियाघाट वन्यजीव अभ्यारण्य", city: "Bahraich", coords: [28.3300, 81.1400], note: "Part of Dudhwa Tiger Reserve (Est. 1975)" },
+      { name: "Hastinapur Wildlife Sanctuary", hi: "हस्तिनापुर वन्यजीव अभ्यारण्य", city: "Meerut / Bijnor", coords: [29.1700, 78.0000], note: "Largest wildlife sanctuary in UP" },
+      { name: "Chandraprabha Wildlife Sanctuary", hi: "चंद्रप्रभा वन्यजीव अभ्यारण्य", city: "Chandauli", coords: [24.9167, 83.2167], note: "Rajdari & Devdari waterfalls" },
+      { name: "Bakhira Wildlife Sanctuary", hi: "बखिरा वन्यजीव अभ्यारण्य", city: "Sant Kabir Nagar", coords: [26.9100, 83.1200], note: "Ramsar Wetland Site" }
+    ];
+
+    const MONUMENTS = [
+      { name: "Taj Mahal & Agra Fort", hi: "ताजमहल एवं आगरा का किला", city: "Agra", coords: [27.1751, 78.0421], note: "UNESCO World Heritage Sites" },
+      { name: "Fatehpur Sikri", hi: "फतेहपुर सीकरी", city: "Agra", coords: [27.0945, 77.6679], note: "Buland Darwaza; UNESCO Site" },
+      { name: "Bara Imambara & Rumi Darwaza", hi: "बड़ा इमामबाड़ा एवं रूमी दरवाज़ा", city: "Lucknow", coords: [26.8690, 80.9129], note: "Built by Nawab Asaf-ud-Daula (1784)" },
+      { name: "Kashi Vishwanath & Sarnath", hi: "काशी विश्वनाथ एवं सारनाथ", city: "Varanasi", coords: [25.3109, 83.0107], note: "Buddha's first sermon at Sarnath" },
+      { name: "Ram Janmabhoomi Mandir", hi: "श्री राम जन्मभूमि मंदिर", city: "Ayodhya", coords: [26.7956, 82.1944], note: "Banks of Saryu River" },
+      { name: "Jhansi Fort", hi: "झाँसी का किला", city: "Jhansi", coords: [25.4581, 78.5750], note: "Bangira Hill; built by Raja Bir Singh Deo" },
+      { name: "Gorakhnath Temple", hi: "गोरखनाथ मंदिर", city: "Gorakhpur", coords: [26.7745, 83.3598], note: "Major seat of Nath sect" },
+      { name: "Triveni Sangam & Akbar's Fort", hi: "त्रिवेणी संगम एवं अकबर का किला", city: "Prayagraj", coords: [25.4290, 81.8840], note: "Confluence of Ganga, Yamuna & Saraswati" },
+      { name: "Mahaparinirvana Temple", hi: "महापरिनिर्वाण मंदिर", city: "Kushinagar", coords: [26.7399, 83.8891], note: "Buddhist pilgrimage site" },
+      { name: "Prem Mandir / Banke Bihari", hi: "प्रेम मंदिर / बांके बिहारी", city: "Mathura (Vrindavan)", coords: [27.5718, 77.6718], note: "Major Krishna heritage site" }
+    ];
+
+    const RIVERS = [
+      { name: "Ganga River (गंगा)", color: "#38bdf8", coords: [[29.85, 78.15], [29.1, 78.2], [28.2, 78.4], [27.4, 79.6], [26.5, 80.35], [25.43, 81.88], [25.15, 82.57], [25.31, 83.02], [25.75, 84.15]] },
+      { name: "Yamuna River (यमुना)", color: "#60a5fa", coords: [[30.15, 77.55], [28.9, 77.2], [28.5, 77.3], [27.5, 77.7], [27.18, 78.04], [26.78, 79.02], [25.92, 80.15], [25.43, 81.88]] },
+      { name: "Gomti River (गोमती)", color: "#2dd4bf", coords: [[28.62, 80.05], [27.85, 80.3], [26.86, 80.93], [26.26, 82.07], [25.75, 82.68], [25.51, 83.17]] },
+      { name: "Ghaghara / Saryu River (घाघरा / सरयू)", color: "#818cf8", coords: [[28.3, 81.1], [27.6, 81.55], [26.79, 82.2], [26.45, 83.15], [26.0, 83.9], [25.74, 84.6]] },
+      { name: "Rapti River (राप्ती)", color: "#a78bfa", coords: [[27.9, 81.8], [27.45, 82.2], [27.15, 82.85], [26.76, 83.36], [26.35, 83.68]] },
+      { name: "Betwa River (बेतवा)", color: "#34d399", coords: [[24.55, 78.4], [25.15, 78.5], [25.45, 78.75], [25.75, 79.35], [25.95, 80.18]] }
+    ];
+
+    // --- 2. Map & Theme Setup ---
+    const DARK_PALETTE = ["#173252", "#1b3a5c", "#142e4d", "#1e3f63", "#193556", "#162d47"];
+    const LIGHT_PALETTE = ["#dbeafe", "#e0f2fe", "#e2e8f0", "#bae6fd", "#cfe2ff", "#d1fae5"];
+
+    const colorFor = (name) => {
+      let h = 0;
+      for (let i = 0; i < name.length; i++) h = name.charCodeAt(i) + ((h << 5) - h);
+      const pal = theme === "dark" ? DARK_PALETTE : LIGHT_PALETTE;
+      return pal[Math.abs(h) % pal.length];
+    };
+
+    const styleFor = (feature) => ({
+      fillColor: colorFor(getDistrictName(feature.properties)),
+      weight: 1.1,
+      opacity: 1,
+      color: theme === "dark" ? "#38bdf8" : "#0369a1",
+      fillOpacity: 0.9
+    });
+
     const map = L.map("map", {
       center: [26.85, 80.95],
       zoom: 6,
       minZoom: 5,
-      maxZoom: 10,
+      maxZoom: 11,
       zoomControl: false,
       attributionControl: false
     });
-    L.control.zoom({ position: "topright" }).addTo(map);
+    L.control.zoom({ position: "bottomleft" }).addTo(map);
+
+    // Add POI & River layers on map initially
+    riversLayer.addTo(map);
+    labelsLayer.addTo(map);
+    airportsLayer.addTo(map);
+    parksLayer.addTo(map);
+    monumentsLayer.addTo(map);
+
+    function buildPOILayers() {
+      // Rivers
+      RIVERS.forEach(r => {
+        L.polyline(r.coords, { color: r.color, weight: 3, opacity: 0.85, dashArray: "6 3" })
+          .bindPopup(`<b>🌊 ${r.name}</b>`)
+          .addTo(riversLayer);
+      });
+
+      const addMarkers = (items, emoji, cls, layerGroup) => {
+        items.forEach(item => {
+          const icon = L.divIcon({
+            className: "poi-wrap",
+            html: `<div class="poi-marker ${cls}">${emoji}</div>`,
+            iconSize: [26, 26],
+            iconAnchor: [13, 13]
+          });
+          L.marker(item.coords, { icon })
+            .bindPopup(`<b>${emoji} ${item.name}</b><br/><span style="font-size:0.8em;opacity:0.85;">${item.hi}<br/>📍 ${item.city}<br/>ℹ️ ${item.note}</span>`)
+            .addTo(layerGroup);
+        });
+      };
+
+      addMarkers(AIRPORTS, "✈️", "poi-airport", airportsLayer);
+      addMarkers(PARKS, "🐯", "poi-park", parksLayer);
+      addMarkers(MONUMENTS, "🏛️", "poi-monument", monumentsLayer);
+    }
+    buildPOILayers();
+
+    function updateLabelZoomClass() {
+      const el = document.getElementById("map");
+      const z = map.getZoom();
+      el.classList.toggle("zoom-low", z <= 6);
+      el.classList.toggle("zoom-high", z >= 8);
+    }
+    map.on("zoomend", updateLabelZoomClass);
 
     function getDistrictName(props) {
       return props.DISTRICT || props.dtname || props.district || props.NAME_2 || props.name || "Unknown";
@@ -271,64 +613,99 @@
       return list;
     }
 
-    // Load EN & HI JSON quiz banks
     Promise.all([
-      fetch("up_gk_en.json").then(r => r.json()).catch(() => ({})),
-      fetch("up_gk_hi.json").then(r => r.json()).catch(() => ({}))
+      fetch(BASE_URL + "up_gk_en.json").then(r => r.json()).catch(() => ({})),
+      fetch(BASE_URL + "up_gk_hi.json").then(r => r.json()).catch(() => ({}))
     ]).then(([enData, hiData]) => {
       allQuestions.en = flattenBank(enData);
       allQuestions.hi = flattenBank(hiData);
+      document.getElementById("statQuestions").textContent = allQuestions.en.length || allQuestions.hi.length;
     });
 
-    function baseStyle() {
-      return {
-        fillColor: "#172a45",
-        weight: 1.1,
-        opacity: 1,
-        color: "#38bdf8",
-        fillOpacity: 0.9
-      };
-    }
-
-    // Load UP GeoJSON
-    fetch("up_districts.geojson")
+    fetch(BASE_URL + "up_districts.geojson")
       .then(r => r.json())
       .then(geojson => {
         geoLayer = L.geoJSON(geojson, {
-          style: baseStyle,
+          style: styleFor,
           onEachFeature: (feature, layer) => {
             const name = getDistrictName(feature.properties);
+            districts.push({ name, layer });
             layer.bindTooltip(name, { className: "district-tooltip", sticky: true });
+
+            const center = layer.getBounds().getCenter();
+            L.marker(center, {
+              interactive: false,
+              icon: L.divIcon({
+                className: "dist-label-wrap",
+                html: `<div class="dist-label">${name}</div>`,
+                iconSize: [0, 0]
+              })
+            }).addTo(labelsLayer);
 
             layer.on("mouseover", () => {
               if (layer !== selectedLayer) {
-                layer.setStyle({ fillColor: "#233f67", weight: 1.6 });
+                layer.setStyle({ fillColor: theme === "dark" ? "#2563eb" : "#7dd3fc", weight: 1.6 });
               }
             });
             layer.on("mouseout", () => {
               if (layer !== selectedLayer) geoLayer.resetStyle(layer);
             });
-            layer.on("click", () => {
-              if (selectedLayer) geoLayer.resetStyle(selectedLayer);
-              selectedLayer = layer;
-              layer.setStyle({ fillColor: "#0ea5e9", color: "#e0f2fe", weight: 2.2, fillOpacity: 1 });
-              layer.bringToFront();
-              showDistrictFacts(name);
-            });
+            layer.on("click", () => handleDistrictClick(name, layer));
           }
         }).addTo(map);
-        map.fitBounds(geoLayer.getBounds(), { padding: [24, 24] });
-      })
-      .catch(() => alert("Make sure up_districts.geojson is in the same folder as index.html."));
+        geoLayer.bringToBack();
 
-    function openDrawer() {
-      document.getElementById("drawer").classList.add("open");
-      setTimeout(() => map.invalidateSize(), 260);
+        districts.sort((a, b) => a.name.localeCompare(b.name));
+        document.getElementById("statDistricts").textContent = districts.length;
+        map.fitBounds(geoLayer.getBounds(), { padding: [70, 50] });
+        updateLabelZoomClass();
+      })
+      .catch(() => alert("Could not load up_districts.geojson from GitHub Pages."));
+
+    // --- 3. Layer Toggle Buttons ---
+    const wireToggle = (btnId, layerObj) => {
+      const btn = document.getElementById(btnId);
+      btn.onclick = () => {
+        const isOn = btn.classList.toggle("on");
+        if (isOn) map.addLayer(layerObj);
+        else map.removeLayer(layerObj);
+      };
+    };
+    wireToggle("lyrAirports", airportsLayer);
+    wireToggle("lyrRivers", riversLayer);
+    wireToggle("lyrParks", parksLayer);
+    wireToggle("lyrMonuments", monumentsLayer);
+    wireToggle("lyrLabels", labelsLayer);
+
+    // --- 4. Interactions & Quiz ---
+    function handleDistrictClick(name, layer) {
+      if (mode === "locate") {
+        pinTotal++;
+        if (pinTarget && name.toLowerCase() === pinTarget.toLowerCase()) {
+          pinScore++;
+          layer.setStyle({ fillColor: "#22c55e", color: "#fff", weight: 2 });
+          document.getElementById("pinScore").textContent = `${pinScore} / ${pinTotal}`;
+          setTimeout(() => {
+            geoLayer.resetStyle(layer);
+            nextLocateTarget();
+          }, 650);
+        } else {
+          layer.setStyle({ fillColor: "#ef4444", color: "#fff", weight: 2 });
+          document.getElementById("pinScore").textContent = `${pinScore} / ${pinTotal}`;
+          setTimeout(() => geoLayer.resetStyle(layer), 650);
+        }
+        return;
+      }
+
+      if (selectedLayer) geoLayer.resetStyle(selectedLayer);
+      selectedLayer = layer;
+      layer.setStyle({ fillColor: "#0ea5e9", color: theme === "dark" ? "#f8fafc" : "#0f172a", weight: 2.2, fillOpacity: 1 });
+      map.flyToBounds(layer.getBounds(), { padding: [90, 90], maxZoom: 8, duration: 0.45 });
+      showDistrictFacts(name);
     }
-    function closeDrawer() {
-      document.getElementById("drawer").classList.remove("open");
-      setTimeout(() => map.invalidateSize(), 260);
-    }
+
+    function openDrawer() { document.getElementById("drawer").classList.add("open"); }
+    function closeDrawer() { document.getElementById("drawer").classList.remove("open"); }
 
     function showDistrictFacts(district) {
       const bank = allQuestions[lang].length ? allQuestions[lang] : allQuestions.en;
@@ -340,19 +717,43 @@
 
       document.getElementById("dTitle").textContent = district;
       document.getElementById("dSub").textContent = matches.length
-        ? (lang === "en" ? `${matches.length} exam facts & questions found` : `${matches.length} परीक्षा तथ्य एवं प्रश्न मिले`)
+        ? (lang === "en" ? `${matches.length} exam facts & explanations` : `${matches.length} परीक्षा तथ्य एवं व्याख्या`)
         : (lang === "en" ? "No direct mention found in JSON yet" : "JSON में अभी कोई सीधा उल्लेख नहीं मिला");
 
       const body = document.getElementById("dBody");
-      body.innerHTML = matches.length
-        ? matches.slice(0, 20).map(m => `
-            <div class="fact-item">
-              <span class="exam-tag">${m.topic}${m.Exam ? " • " + m.Exam : ""}</span>
-              <div>${m.Explanation || m.Question}</div>
-            </div>
-          `).join("")
-        : `<div class="fact-item">${lang === "en" ? "Try tapping another district or switch to MCQ Quiz above." : "कोई अन्य जिला चुनें या ऊपर MCQ Quiz दबाएँ।"}</div>`;
+      if (!matches.length) {
+        body.innerHTML = `<div class="fact-card">${lang === "en" ? "Tap another district or switch to MCQ Quiz." : "कोई अन्य जिला चुनें या MCQ Quiz दबाएँ।"}</div>`;
+        openDrawer();
+        return;
+      }
+
+      const topics = ["All", ...new Set(matches.map(m => m.topic))];
+      const renderList = (activeTopic) => {
+        const filtered = activeTopic === "All" ? matches : matches.filter(m => m.topic === activeTopic);
+        const chips = topics.map(t =>
+          `<span class="chip ${t === activeTopic ? "active" : ""}" data-topic="${t}">${t.replace("Uttar Pradesh: ", "")}</span>`
+        ).join("");
+        const cards = filtered.slice(0, 25).map(m => `
+          <div class="fact-card">
+            <span class="exam-tag">${m.topic}${m.Exam ? " • " + m.Exam : ""}</span>
+            <div>${m.Explanation || m.Question}</div>
+          </div>
+        `).join("");
+        body.innerHTML = `<div class="chip-row">${chips}</div>${cards}`;
+        body.querySelectorAll(".chip").forEach(c => {
+          c.onclick = () => renderList(c.dataset.topic);
+        });
+      };
+      renderList("All");
       openDrawer();
+    }
+
+    function nextLocateTarget() {
+      if (!districts.length) return;
+      pinTarget = districts[Math.floor(Math.random() * districts.length)].name;
+      document.getElementById("pinPrompt").textContent =
+        lang === "en" ? `Tap on: ${pinTarget}` : `यहाँ टैप करें: ${pinTarget}`;
+      document.getElementById("pinScore").textContent = `${pinScore} / ${pinTotal}`;
     }
 
     function loadNextMCQ() {
@@ -370,12 +771,11 @@
 
       const body = document.getElementById("dBody");
       body.innerHTML = `
-        <div class="fact-item"><b>${q.Question}</b></div>
-        <div id="optList">${opts}</div>
+        <div class="fact-card"><b>${q.Question}</b></div>
+        <div>${opts}</div>
         <div id="expSlot"></div>
         <button class="next-btn" id="nextBtn">${lang === "en" ? "Next Question →" : "अगला प्रश्न →"}</button>
       `;
-
       body.querySelectorAll(".opt-btn").forEach(btn => {
         btn.onclick = () => {
           const picked = btn.dataset.opt;
@@ -393,23 +793,70 @@
       openDrawer();
     }
 
+    const searchInput = document.getElementById("searchInput");
+    const searchResults = document.getElementById("searchResults");
+    searchInput.addEventListener("input", () => {
+      const q = searchInput.value.trim().toLowerCase();
+      if (!q) { searchResults.classList.remove("show"); return; }
+      const hits = districts.filter(d => d.name.toLowerCase().includes(q)).slice(0, 8);
+      if (!hits.length) { searchResults.classList.remove("show"); return; }
+      searchResults.innerHTML = hits.map(h => `<div class="search-item">${h.name}</div>`).join("");
+      searchResults.classList.add("show");
+      searchResults.querySelectorAll(".search-item").forEach((el, idx) => {
+        el.onclick = () => {
+          searchResults.classList.remove("show");
+          searchInput.value = hits[idx].name;
+          mode = "explore";
+          setActiveMode("btnExplore");
+          document.getElementById("pinBanner").classList.remove("show");
+          handleDistrictClick(hits[idx].name, hits[idx].layer);
+        };
+      });
+    });
+
+    function setActiveMode(id) {
+      ["btnExplore", "btnLocate", "btnMCQ"].forEach(b => document.getElementById(b).classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+    }
+
     document.getElementById("btnClose").onclick = closeDrawer;
     document.getElementById("btnExplore").onclick = () => {
       mode = "explore";
-      document.getElementById("btnExplore").classList.add("active");
-      document.getElementById("btnQuiz").classList.remove("active");
+      setActiveMode("btnExplore");
+      document.getElementById("pinBanner").classList.remove("show");
       closeDrawer();
     };
-    document.getElementById("btnQuiz").onclick = () => {
-      mode = "quiz";
-      document.getElementById("btnQuiz").classList.add("active");
-      document.getElementById("btnExplore").classList.remove("active");
+    document.getElementById("btnLocate").onclick = () => {
+      mode = "locate";
+      pinScore = 0; pinTotal = 0;
+      setActiveMode("btnLocate");
+      closeDrawer();
+      document.getElementById("pinBanner").classList.add("show");
+      nextLocateTarget();
+    };
+    document.getElementById("btnMCQ").onclick = () => {
+      mode = "mcq";
+      setActiveMode("btnMCQ");
+      document.getElementById("pinBanner").classList.remove("show");
       loadNextMCQ();
     };
     document.getElementById("btnLang").onclick = () => {
       lang = lang === "en" ? "hi" : "en";
-      document.getElementById("appTitle").textContent = lang === "en" ? "🗺️ UP Exam Atlas" : "🗺️ यूपी परीक्षा एटलस";
-      if (mode === "quiz") loadNextMCQ();
+      document.getElementById("appTitle").textContent = lang === "en" ? "UP Exam Atlas" : "यूपी परीक्षा एटलस";
+      if (mode === "mcq") loadNextMCQ();
+      if (mode === "locate" && pinTarget) nextLocateTarget();
+    };
+
+    document.getElementById("btnTheme").onclick = () => {
+      theme = theme === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", theme);
+      document.getElementById("btnTheme").textContent = theme === "dark" ? "☀️" : "🌙";
+      if (geoLayer) {
+        geoLayer.setStyle(styleFor);
+        if (selectedLayer) {
+          selectedLayer.setStyle({ fillColor: "#0ea5e9", color: theme === "dark" ? "#f8fafc" : "#0f172a", weight: 2.2, fillOpacity: 1 });
+        }
+      }
     };
   </script>
 </body>
